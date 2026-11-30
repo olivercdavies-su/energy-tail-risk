@@ -1,0 +1,46 @@
+{
+  "engines": {
+    "markets_1d": {
+      "chosen": "gjr_1|t_pool",
+      "runner_up": "gjr_1|t_mkt"
+    },
+    "markets_10d": {
+      "chosen": "har_sqrt10|t_mkt",
+      "runner_up": "har_sqrt10|t_pool"
+    },
+    "books_1d": {
+      "chosen": "ewma_1|t_mkt",
+      "runner_up": "ewma_1|t_pool"
+    },
+    "books_10d": {
+      "chosen": "ewma_sqrt10|normal",
+      "runner_up": "ewma_sqrt10|t_mkt"
+    }
+  },
+  "rule": "PROTOCOL 4.2 with Amendment A1; validation origins 2015-01-01 to 2018-12-31; data to 2018-12-31",
+  "overlay_entered": true,
+  "early_warning": {
+    "events": [
+      1.5,
+      2.0
+    ],
+    "horizon_days": 21,
+    "inputs": [
+      "vol_state",
+      "trend_move",
+      "last_shock",
+      "shock_size",
+      "iv_ratio",
+      "iv_flag",
+      "curve_slope",
+      "monday"
+    ],
+    "model": "pooled logistic on all inputs",
+    "baseline": "pooled logistic on vol_state",
+    "refit": "annually, on origins whose 21-day window ended by 31 December"
+  },
+  "seed": 20261024,
+  "code_commit": "8f1475426c7baa6735ed441b6e0dc5a3bdfcc751",
+  "code_uncommitted_changes": false,
+  "smoke": false
+}

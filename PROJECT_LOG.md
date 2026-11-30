@@ -4,6 +4,34 @@ What was decided, why, and what comes next, so any session can pick up from here
 
 ---
 
+## Session 8 (2026-11-30): Phase 7, the freeze and the holdout
+
+### The freeze (development data only: `scripts/p7_freeze.py`, `results/p7_frozen.json`)
+Rule 4.2 with Amendment A1 was applied once over every candidate on the 2015–18 validation window. Each candidate was built by the phase that introduced it, with that phase's own code. Data after 2018 was dropped first.
+
+| Group | Candidates | In the 10% confidence set | Pass the screen | **Frozen** | Runner-up |
+|---|---|---|---|---|---|
+| Markets, 1 day | 68: 63 scale × shape, 2 baselines, 3 learned | 48 | 40 | **`gjr_1\|t_pool`**: GJR-GARCH-t volatility, pooled Student-t (complexity 4) | `gjr_1\|t_mkt` |
+| Markets, 10 days | 132: 130 + 2 learned | 86 | 64 | **`har_sqrt10\|t_mkt`**: HAR volatility × √10, per-market t (4) | `har_sqrt10\|t_pool` |
+| Books P1–P5, 1 day | 54 (9 duplicates) | 37 | 20 | **`ewma_1\|t_mkt`**: EWMA on the book, per-book t (2) | `ewma_1\|t_pool` |
+| Books P1–P5, 10 days | 108 (19 duplicates) | 69 | 43 | **`ewma_sqrt10\|normal`**: B3 itself, calibrated EWMA-normal × √10 (1) | `ewma_sqrt10\|t_mkt` |
+
+1. **All four choices are the provisional ones from Phases 3–5. Adding the learned models changed nothing.**
+   - **At 1 day,** the three learned candidates have the best validation scores: the overlay version is 0.037 better than B3, against 0.025 for GJR-t. All three are in the confidence set. Each fails one or two pooled calibration tests, on the short side as in Phase 6, so the screen excludes them. In 2012–14 all three are worse than B3 (−0.046 to −0.050).
+   - **At 10 days** they pass the screen but score worse than HAR (0.012 better than B3, against 0.043) and are more complex (7–8 against 4).
+2. **The books reproduce Phase 5 exactly**, as they must: their candidate set did not change.
+3. **The runner-up is the rule applied again without its first choice,** on the same confidence set. In every group it is the same volatility model with the other t variant (pooled or per market), or B3 plus a t tail for 10-day books. The section 7 robustness check on the runner-up therefore asks a narrow question: does the tail-pooling choice matter? It is the honest answer to "the second choice under rule 4.2".
+4. **Recorded with the freeze:**
+   - the overlay entered (rule 4.3 passed again, with Phase 6's numbers);
+   - the early-warning specification;
+   - the seed;
+   - the code commit.
+5. **A slip of mine, fixed by re-running.** The first full run recorded "uncommitted code changes: true".
+   - I had run the mutation check alongside it. The freeze had already loaded the committed code, but its final `git status` caught a mutation in place.
+   - It was re-run on a clean tree (22 minutes) and gave identical tables, which also confirms that the freeze is deterministic.
+
+---
+
 ## Session 7 (2026-11-24): Phase 6, learned model and stress early warning. Done.
 
 ### Design, fixed and committed before anything is fitted
