@@ -104,6 +104,12 @@ MUTATIONS = [
     ("etr/learned.py", "                        lambda q: network_loss_grad(q, X, sigma, R, groups, side, alpha), kstar)",
      "                        lambda q: network_loss_grad(q, X, sigma, R, groups, side, alpha), NN_MAX_STEPS)",
      "network ignores early stopping"),
+    ("scripts/p7_holdout.py", "    hb = dict(zip(dms, holm_nan([d[\"p_less\"] for d in dms.values()])))",
+     "    hb = dict(zip(dms, holm_nan([d[\"p\"] for d in dms.values()])))", "holdout: better judged two-sided"),
+    ("scripts/p7_holdout.py", "            & ~(t[\"as_p_975_holm\"] < 0.05) & (t[\"tl_red\"] == 0))",
+     "            & ~(t[\"as_p_975_holm\"] < 0.05))", "holdout: desk-usable ignores the red zone"),
+    ("scripts/p7_holdout.py", "    bad = [k.replace(\"_p_\", \" \") for k in keys if adj[k] < 0.05]",
+     "    bad = [k.replace(\"_p_\", \" \") for k in keys if cal[k] < 0.05]", "holdout: calibration verdict without Holm"),
 ]
 failed_to_catch = []
 for path, old, new, label in MUTATIONS:
@@ -114,7 +120,7 @@ for path, old, new, label in MUTATIONS:
     try:
         r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "tests/test_tails.py", "tests/test_backtest.py", "tests/test_scale.py",
                             "tests/test_shapes.py", "tests/test_ten_day.py",
-                            "tests/test_portfolio.py", "tests/test_learned.py"],
+                            "tests/test_portfolio.py", "tests/test_learned.py", "tests/test_holdout.py"],
                            capture_output=True, text=True, cwd=ROOT)
     finally:
         f.write_text(src)

@@ -30,6 +30,38 @@ Rule 4.2 with Amendment A1 was applied once over every candidate on the 2015–1
    - I had run the mutation check alongside it. The freeze had already loaded the committed code, but its final `git status` caught a mutation in place.
    - It was re-run on a clean tree (22 minutes) and gave identical tables, which also confirms that the freeze is deterministic.
 
+### The holdout script, committed unrun (`scripts/p7_holdout.py`)
+- **What it reports:** everything registered in PROTOCOL sections 5 and 7.
+  - **Q1:** the six pooled tests with Holm and the verdict, plus every supporting test per market-side and the desk-usable flag.
+  - **Q2:** Diebold–Mariano against B1–B3 with Holm, FZ0 at 1%, tick loss at 99%, per-market-side Diebold–Mariano, and the model confidence set over all 68 one-day candidates on the test window.
+  - **Q3:** the 10-day engine.
+  - **Q4:** books P1–P5 and the 50 random books.
+  - **Q5:** the early warning.
+  - **Section 7:** sub-periods; without TTF and NBP; a rolling 5-year estimation window; a 2-day roll for TTF and NBP; implied vol unfiltered (only if an engine uses it, and neither does); levels 1% and 5%; the four runner-ups.
+- **Guards:**
+  - It refuses to run twice (PROTOCOL section 8).
+  - It refuses to run with uncommitted code or a smoke freeze.
+  - It records the commit it ran on.
+- **Details the protocol leaves open, fixed now** (also in the script's docstring):
+  - "Worse" means a two-sided Diebold–Mariano p below 0.05 after Holm over the three baselines, with the engine's FZ0 higher.
+  - Supporting tests that cannot be computed (e.g. McNeil–Frey with fewer than 3 breaches) are left out of their Holm family.
+  - A random book fails if exact Kupiec 99% gives p < 0.05. The range expected under a correct model is the central 95% of Binomial(50, 0.05), which is 0–6.
+  - The base rate for Q5's "baseline vs base rate" comes from events that ended before the test window.
+  - The rolling window gives each forecast year's models (baselines included) only the five calendar years before it.
+- **How it was checked:**
+  - **Unit tests (4) for the verdict logic:** Holm families, the better/worse rule, and the desk-usable flag. Three mutations, all caught (49 in total).
+  - **A rehearsal on development data.** The same code runs with data to 2018 and 2015–18 standing in for the test window. It must reproduce the freeze's validation scores, and it does, exactly, for all four frozen engines (e.g. −2.90233 for `gjr_1|t_pool`). It also reproduces:
+    - Phase 5's random books (1 and 3 of 50 fail Kupiec 99%);
+    - Phase 6's early-warning skill (0.0383, 95% interval [0.006, 0.067]);
+    - the learned models' scores.
+    
+    So the holdout builds the same forecasts the selection judged. It ran in 8 minutes, so the real run (eight years) should take about 20.
+  - **A first rehearsal against the smoke freeze** exercised every path, including a baseline chosen as the engine.
+  - **The rehearsal's verdicts mean nothing about 2019+.** On 2015–18 the engine "beats" every baseline, but those are the years it was chosen on.
+
+### Next: the run (Oliver's go-ahead first)
+`python scripts/p7_holdout.py`, once. After it, nothing in PROTOCOL sections 1–5 can change, and every result is reported, favourable or not.
+
 ---
 
 ## Session 7 (2026-11-24): Phase 6, learned model and stress early warning. Done.
