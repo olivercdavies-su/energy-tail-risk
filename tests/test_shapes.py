@@ -236,3 +236,43 @@ def test_selection_keeps_each_configuration_with_its_own_complexity():
     for c in scores.columns:
         assert t.loc[c, "complexity"] == engine.complexity(c)
     assert t.loc["ewma_sqrt10|normal", "chosen"]
+
+
+def test_learned_configurations_rank_as_protocol_4_1():
+    """Learned scale 6 (linear or network) + t 1 = 7; the overlay adds 1."""
+    assert engine.complexity("learn_1|t_pool") == 7
+    assert engine.complexity("nn_1|t_pool") == 7
+    assert engine.complexity("learn_ew_1|t_pool") == 8
+    assert engine.complexity("learn_sqrt10|t_mkt") == 7 and engine.complexity("learn_ew_sqrt10|t_mkt") == 8
+
+
+def test_runner_up_is_the_rule_without_its_first_choice():
+    """Removing the chosen configuration, the runner-up is the next simplest that passes the
+    screen; with nothing else eligible it is B3, and when B3 itself was chosen and nothing
+    else is eligible, the shortlisted configuration with the fewest failures."""
+    rng = np.random.default_rng(11)
+    base = rng.normal(size=800)
+
+    def noise():
+        z = rng.normal(size=800)
+        return 0.3 * (z - z.mean())
+    scores = pd.DataFrame({"ewma_1|normal": base + noise(), "ewma_1|t_pool": base - 0.01 + noise(),
+                           "gjr_1|t_pool": base - 0.012 + noise(), "comb_1|t_pool": base - 0.013 + noise()})
+    fails = pd.Series({"ewma_1|normal": 2, "ewma_1|t_pool": 0, "gjr_1|t_pool": 0, "comb_1|t_pool": 0})
+    t = engine.select(scores, fails, block=10, b3="ewma_1|normal")
+    assert t.loc["ewma_1|t_pool", "chosen"]
+    assert engine.runner_up(t, "ewma_1|normal") == "gjr_1|t_pool"
+    t1 = engine.select(scores, fails.replace({0: 1}), block=10, b3="ewma_1|normal")   # nothing passes
+    assert t1.loc["ewma_1|t_pool", "chosen"] and engine.runner_up(t1, "ewma_1|normal") == "gjr_1|t_pool"
+    # B3 chosen: a noisy configuration worse than B3 stays shortlisted (A1 keeps it out of the
+    # choice) and is the runner-up; one the confidence set rejects is still named, never an error.
+    z = rng.normal(size=800)
+    worse = pd.DataFrame({"ewma_1|normal": scores["ewma_1|normal"], "gjr_1|t_pool": base + 0.05 + 3.0 * (z - z.mean()),
+                          "comb_1|t_pool": scores["ewma_1|normal"] + 0.5})
+    f2 = pd.Series({"ewma_1|normal": 2, "gjr_1|t_pool": 1, "comb_1|t_pool": 0})
+    t2 = engine.select(worse, f2, block=10, b3="ewma_1|normal")
+    assert t2.loc["ewma_1|normal", "chosen"] and t2.loc["gjr_1|t_pool", "shortlisted"]
+    assert not t2.loc["comb_1|t_pool", "shortlisted"]
+    assert engine.runner_up(t2, "ewma_1|normal") == "gjr_1|t_pool"
+    t3 = engine.select(worse.drop(columns="gjr_1|t_pool"), f2.drop("gjr_1|t_pool"), block=10, b3="ewma_1|normal")
+    assert engine.runner_up(t3, "ewma_1|normal") == "comb_1|t_pool"

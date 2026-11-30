@@ -32,7 +32,10 @@ SHAPES = {"normal": ("normal", False), "t_pool": ("t", True), "t_mkt": ("t", Fal
           "skewt_pool": ("skewt", True), "skewt_mkt": ("skewt", False), "fhs_pool": ("fhs", True),
           "fhs_mkt": ("fhs", False), "gpd_pool": ("gpd", True), "gpd_mkt": ("gpd", False)}
 # PROTOCOL.md 4.1: lower is simpler. Baselines: riskmetrics and ewma_cal 1, hs500 3.
-SCALE_RANK = {"ewma": 1, "ewma_wd": 2, "gjr": 3, "har": 3, "iv": 4, "comb": 5, "comb_iv": 5}
+# Learned (Phase 6): the linear multiplier ("learn") and the network ("nn") rank 6 as
+# "learned"; with the early-warning overlay as an input ("learn_ew") the overlay adds 1.
+SCALE_RANK = {"ewma": 1, "ewma_wd": 2, "gjr": 3, "har": 3, "iv": 4, "comb": 5, "comb_iv": 5,
+              "learn": 6, "nn": 6, "learn_ew": 7}
 SHAPE_RANK = {"normal": 0, "t": 1, "skewt": 2, "fhs": 3, "gpd": 4}
 BASELINE_RANK = {"hs500": 3, "riskmetrics": 1, "ewma_cal": 1}
 
@@ -278,3 +281,21 @@ def select(scores: pd.DataFrame, failures: pd.Series, block: int, b3: str | None
     choice = pool.sort_values(["complexity", "mean_fz0"]).index[0]
     t["chosen"] = t.index == choice
     return t.sort_values(["shortlisted", "mean_fz0"], ascending=[False, True])
+
+
+def runner_up(t: pd.DataFrame, b3: str | None = None) -> str:
+    """The second choice under PROTOCOL 4.2 (reported in full, PROTOCOL section 7): step 4
+    applied again to select()'s table with the chosen configuration removed, keeping the
+    same model confidence set. If B3 was chosen and nothing else is eligible, the
+    shortlisted configuration (or, if none is left, any configuration that is not a
+    duplicate) with the fewest failures, then lowest complexity, then lowest mean FZ0."""
+    r = t[~t["chosen"]]
+    pool = r[r["passes_screen"]]
+    if pool.empty:
+        pool = r[r["shortlisted"] & r["no_worse_than_b3"]]
+        if pool.empty:
+            pool = r.loc[[b3]] if b3 in r.index else r[r["shortlisted"]]
+        if pool.empty:
+            pool = r[r["duplicate_of"].isna()]
+        pool = pool[pool["failures"] == pool["failures"].min()]
+    return pool.sort_values(["complexity", "mean_fz0"]).index[0]
