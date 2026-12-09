@@ -4,7 +4,7 @@ What was decided, why, and what comes next, so any session can pick up from here
 
 ---
 
-## Session 8 (2026-11-30): Phase 7, the freeze and the holdout
+## Session 8 (2026-11-30 to 2026-12-09): Phase 7, the freeze and the holdout. Done.
 
 ### The freeze (development data only: `scripts/p7_freeze.py`, `results/p7_frozen.json`)
 Rule 4.2 with Amendment A1 was applied once over every candidate on the 2015–18 validation window. Each candidate was built by the phase that introduced it, with that phase's own code. Data after 2018 was dropped first.
@@ -59,8 +59,171 @@ Rule 4.2 with Amendment A1 was applied once over every candidate on the 2015–1
   - **A first rehearsal against the smoke freeze** exercised every path, including a baseline chosen as the engine.
   - **The rehearsal's verdicts mean nothing about 2019+.** On 2015–18 the engine "beats" every baseline, but those are the years it was chosen on.
 
-### Next: the run (Oliver's go-ahead first)
-`python scripts/p7_holdout.py`, once. After it, nothing in PROTOCOL sections 1–5 can change, and every result is reported, favourable or not.
+### The run (2026-12-09, on Oliver's go-ahead)
+- **How it ran:**
+  - `python scripts/p7_holdout.py`, once, on commit `baecd61` with a clean tree. It took 22 minutes.
+  - The test window is 2,013 trading days, from January 2019 to 13 October 2026, the workbook's last day.
+  - There was no bug and no re-run.
+- **One warning, checked: harmless.** Every data load that includes April 2020 prints "invalid value encountered in log".
+  - On 2020-04-20 the WTI front month settled at −37.63, so the curve-slope input log(M2/M1) is undefined that day. The code carries the previous day's slope forward, as designed.
+  - That input feeds only the early warning and the learned candidates.
+  - The engines' WTI returns use the rolled (June) contract and have no gaps. The −0.20 and −0.57 log returns of 20–21 April are in the data.
+- **Semi-blind** (PROTOCOL section 9): these years were studied in the earlier project, and general lessons from them shaped this design. A truly blind test would probably look somewhat worse, by an amount nobody can know.
+
+### Results: the registered verdicts (`results/p7_verdicts.json`)
+| Question | Verdict | Key numbers |
+|---|---|---|
+| **Q1** (primary): is the 1-day engine calibrated? | **Calibrated at 1 day** | No Holm-adjusted p below 0.05; the lowest is 0.066 (long side) |
+| **Q2** (primary): is it better than the baselines? | **Better than B1, B2 and B3** | FZ0 gain 0.272 / 0.023 / 0.013; Holm p < 0.001 / 0.008 / 0.035 |
+| **Q3**: the 10-day engine | **Calibrated.** Better than B1; **not detectably better** than B2 or B3 | Gain 0.336 / 0.035 / 0.009 |
+| **Q4**: books, 1 day | **Calibrated.** Better than B1, B2 and B3 | 2 of 50 random books fail Kupiec 99% (0–6 expected) |
+| **Q4**: books, 10 days | **Not calibrated** (long 99% VaR and ES). Better than B1; not detectably better than B2. B3 is the engine itself | **10 of 50** random books fail (0–6 expected) |
+| **Q5**: stress early warning | **Skill confirmed** at 1.5× | Brier skill 0.039, 95% CI [0.010, 0.065]. At 2×: 0.012 [−0.011, 0.029] |
+
+### Q1: calibration at 1 day (`p7_q1.csv`, `p7_q1_supporting.csv`)
+The "ES measure" is the pooled Du–Escanciano statistic over its expected value. A value of 1 means tail losses beyond the 97.5% VaR are as frequent and as deep as forecast; 1.25 means 25% heavier.
+
+| Side | 99% VaR breaches (target 1%) | 97.5% breaches (2.5%) | ES measure (1 = as forecast) |
+|---|---|---|---|
+| Long | 1.23% (p 0.066; Holm 0.26) | 2.98% (p 0.011; Holm 0.066) | 1.25 (p 0.012; Holm 0.066) |
+| Short | 0.97% (p 0.81) | 2.29% (p 0.25) | 0.97 (p 0.59) |
+
+1. **It passes, but the long side is close.**
+   - Long positions breach a little more often than forecast, and lose more beyond the 97.5% VaR.
+   - Two of the six tests have unadjusted p near 0.01; Holm over the family of six lifts them to 0.066.
+   - The short side is on target.
+2. **The long-side shortfall is mostly 2019–20.**
+   - In that sub-period the long ES test fails (measure 1.44, Holm p 0.033).
+   - 2021–23 passes (1.39) and 2024–26 is on target (0.94).
+   - COVID and the negative WTI price were crashes, which is where long positions lose.
+3. **Per market-side** (12 series; Holm across the 12 within each test):
+   - No Kupiec or Christoffersen test rejects.
+   - No 250-day window is in the Basel red zone. Brent long has the most yellow windows, 41%.
+   - **The rejections:**
+     - WTI long fails all three ES tests (Acerbi–Székely, Du–Escanciano, McNeil–Frey). The April 2020 crash is the likely cause, but I have not checked it separately.
+     - Brent long fails McNeil–Frey.
+     - The dynamic quantile test rejects for Brent short and WTI short: those breaches are partly predictable from past breaches or the weekday.
+4. **Desk-usable: 11 of 12 market-sides.** WTI long fails on Acerbi–Székely.
+5. **The runner-up gives the same picture,** with a per-market t in place of the pooled one. Its lowest Holm p is 0.051, and it too is desk-usable on 11 of 12. Pooling the tail made no material difference.
+
+### Q2: ranking at 1 day (`p7_q2.csv`, `p7_q2_per_market.csv`, `p7_q2_mcs.csv`)
+| Baseline | FZ0 gain, α = 2.5% | One-sided p, Holm | Gain at α = 1% (Holm p) | Tick loss at 99%, t |
+|---|---|---|---|---|
+| B1 historical simulation | 0.272 | < 0.001 | 0.398 (< 0.001) | 6.1 |
+| B2 RiskMetrics | 0.023 | 0.008 | 0.081 (< 0.001) | 2.1 |
+| B3 calibrated EWMA-normal | 0.013 | 0.035 | 0.042 (0.004) | 1.4 |
+
+1. **Better than all three, as registered.**
+   - Against B3 the gain (0.013) is just above the smallest difference this window could detect between similar models (0.010, PROTOCOL section 6).
+   - It is larger at α = 1% and about the same at 5% (0.010, p 0.033). The engine's advantage is deepest in the far tail, which is where Student-t tails differ most from normal ones.
+2. **The gain over B3 is concentrated.**
+   - **By market-side:** positive in 8 of 12, and individually significant only for TTF (both sides). It is negative, though not significantly, for HH long and for the short side of Brent, WTI and EUA.
+   - **By sub-period:** 0.026 in 2019–20 (better), 0.018 in 2021–23 (not detectable), and −0.002 in 2024–26.
+   - **Without TTF and NBP** it is 0.005 (not detectable). **With a rolling 5-year estimation window** it is 0.002.
+   - So "better than calibrated EWMA" holds for the registered set-up over the whole window, but it rests on European gas and the turbulent years. In the calm 2024–26 period, GJR-GARCH with Student-t tails is no better than EWMA with normal tails.
+3. **The engine is not in the test window's 10% model confidence set** (descriptive).
+   - The set holds 11 of the 68 one-day candidates, and the engine ranks 42nd.
+   - Best are the three learned candidates: a gain over B3 of 0.057, about four times the engine's.
+   - Next are the nine implied-vol scale models (0.034–0.043), then the combinations that include implied vol (0.028–0.040).
+4. **What point 3 does and does not say.**
+   - **The learned models** were excluded on 2015–18 because they failed short-side calibration. Keeping such models out is the screen's job. The registered output does not include their calibration on 2019–26, so whether they would have passed is not known.
+   - **The implied-vol models with fat tails** were in the 2015–18 confidence set and passed the screen. `iv_1|t_pool` scored about the same as the engine there (gain over B3 0.026 against 0.025).
+     - In 2012–14 it was already clearly better (+0.036 against −0.022).
+     - The rule decides on 2015–18 only and breaks ties by complexity, and implied vol cost one point (5 against 4). So the rule took GJR.
+     - On 2019–26 that tie-break cost 0.026 in FZ0, which is larger than the engine's whole gain over B3.
+   - This is a lesson for a next version, learned after seeing the test. It cannot change this one (PROTOCOL section 8).
+
+### Q3: the 10-day engine (`p7_q3.csv`, `p7_q3_supporting.csv`)
+- **Calibrated,** on about 200 non-overlapping 10-day windows per market-side.
+  - **Long:** 99% breached in 1.49% of windows; 97.5% in 3.80% (p 0.035); ES measure 1.59 (p 0.024).
+  - **Short:** 1.65%, 3.30% and 1.47.
+  - Holm lifts the smallest p to 0.14.
+  - Every point estimate errs the same way (too many breaches, deeper losses), yet the verdict is a pass. These tests detect scale errors but hardly tail shape at 10 days (section 6). The pass is weak evidence.
+- **Ranking:**
+  - better than B1 (gain 0.336, Holm p < 0.001);
+  - not detectably better than RiskMetrics (0.035, p 0.13) or calibrated EWMA (0.009, p 0.28).
+  
+  The detectable difference at 10 days is about 0.026.
+- **2019–20 is not calibrated.** Long 97.5% VaR was breached in 8.0% of windows, and the ES measure is 3.3. The COVID crash came faster than any 10-day forecast made before it.
+- **Per market-side Kupiec** (descriptive only; power 13–23%):
+  - 99% breach rates range from 0% to 2.5%;
+  - NBP long breaches its 97.5% VaR in 5.9% of windows (unadjusted p 0.011).
+
+### Q4: books (`p7_q4.csv`, `p7_q4_books.csv`, `p7_q4_random.csv`)
+- **1 day (EWMA on each book with a per-book t): calibrated.**
+  - Pooled: 1.05% at 99%, 2.60% at 97.5%, ES measure 1.10.
+  - Better than all three baselines (B3 by 0.013, Holm p 0.004). Against B3 by book:
+    - positive for P1–P4, and individually significant for P2–P4;
+    - −0.004 for P5.
+  - **Desk-usable: 4 of 5.** P1, the long basket, fails Christoffersen: its breaches cluster.
+  - **Random books:** 2 of 50 fail Kupiec 99%, inside the 0–6 expected.
+- **10 days (B3: calibrated EWMA × √10 with normal tails): not calibrated.**
+  - 99% VaR is breached in 1.88% of windows (Holm p 0.026), and the ES measure is 1.58 (Holm 0.026).
+  - P2, the short basket, breaches in 9 of 202 windows (4.5%). That is every market rising together, as in 2021–22.
+  - **10 of 50 random books fail Kupiec 99%,** against the 0–6 expected; their mean breach rate is 1.84%. With each 10-day Kupiec test alone rejecting only 0.5% of the time under a correct model (section 6), ten failures cannot be chance.
+  - **The runner-up is calibrated:** the same volatility with a per-book t tail. It scores 1.19%, 2.97% and an ES measure of 1.25, and is 0.012 better than B3 (not significant). **The normal tail is what fails.**
+  - **Why the rule kept normal tails:**
+    - At 10 days nothing beat B3 on 2015–18, and the rule prefers the simplest eligible configuration.
+    - Four years of non-overlapping windows gave the 10-day tests little power against thin tails (12–15% for the pooled 99% and ES tests, section 6).
+    - Eight years with the 2020 and 2022 shocks have enough power.
+
+### Q5: the stress early warning (`p7_q5.csv`, `p7_q5_reliability.csv`)
+| Event (21 days ahead) | Event rate | Brier: baseline → full | Skill of full over baseline [95% CI] | Baseline over the base rate |
+|---|---|---|---|---|
+| vol ≥ 1.5× | 9.1% | 0.0825 → 0.0792 | **0.039 [0.010, 0.065]** | 0.006 |
+| vol ≥ 2× | 3.7% | 0.0363 → 0.0358 | 0.012 [−0.011, 0.029] | 0.007 |
+
+1. **It replicates.** The skill is 0.039 against 0.038 in development, and the interval excludes zero. Like development, it is small.
+2. **The full model is well calibrated.**
+   - Every decile's forecast is within 1.6 points of what happened.
+   - The riskiest decile forecasts 23.3% and sees 24.2%; the safest forecasts 1.4% and sees 2.4%.
+   - The baseline (vol state alone) spreads only from 5% to 13% and barely beats the base rate.
+3. **At 2× the skill is not significant,** as in development.
+
+### Section 7: robustness (descriptive; `p7_robustness.csv`)
+Gains are in FZ0 over B3; "n.d." means not detectably different.
+
+| Check | 1-day markets | 10-day markets |
+|---|---|---|
+| 2019–20 (COVID, negative WTI) | **Not calibrated** (long ES). Better than B1–B3 (+0.026) | **Not calibrated** (long 97.5% and ES). n.d. from all three |
+| 2021–23 (gas crisis) | Calibrated. Better than B1 and B2; n.d. from B3 (+0.018) | Calibrated. Better than B1 only (−0.008) |
+| 2024–26 | Calibrated. Better than B1 only (B3: −0.002) | Calibrated. Better than B1 only (+0.010) |
+| Without TTF and NBP | Calibrated. Better than B1 only (B3: +0.005) | Calibrated. Better than B1 only (+0.028) |
+| Rolling 5-year window | Calibrated. Better than B1 only (B3: +0.002) | Calibrated. Better than B1 only (−0.014) |
+| 2-day roll for TTF and NBP | Unchanged (+0.013) | Unchanged (+0.011) |
+| α = 1% | Better than all three (+0.042) | Better than B1 and B2; n.d. from B3 (+0.071, p 0.063) |
+| α = 5% | Better than all three (+0.010) | Better than B1 only (+0.002) |
+| Runner-up (other t variant) | Same within 0.0005 | Same within 0.003 |
+| Implied vol unfiltered | Not applicable: neither engine uses implied vol | |
+
+For books, the 1-day runner-up (pooled t) matches the engine. The 10-day runner-up (per-book t) is calibrated where the engine is not (Q4).
+
+In 2024–26, 10-day short positions breach 99% VaR in 2.3% of windows (ES measure 2.2), yet the test passes. That period has about 70 windows per series, so a pass there means little.
+
+### What it means: the answer to the project's question
+1. **At 1 day, for single markets: yes, with caveats.**
+   - The frozen engine passed the registered calibration test on eight years that include COVID, negative oil and the European gas crisis.
+   - 11 of 12 market-sides are desk-usable, and no 250-day window is in the red zone.
+   - It beat historical simulation and RiskMetrics clearly, and calibrated EWMA narrowly.
+   - **The caveats:**
+     - Long positions in a crash are its weak point: 2019–20, and WTI long throughout.
+     - Its edge over calibrated EWMA comes from European gas and the turbulent years.
+2. **At 10 days the engine is calibrated but no better than calibrated EWMA × √10.** For books, normal tails at 10 days are not enough. A desk using this should put a fat tail on its 10-day book VaR, as the runner-up did.
+3. **The early warning works, modestly,** and its probabilities can be taken at face value.
+4. **Lessons for a next version** (learned after seeing the test; nothing here is acted on):
+   - Breaking ties by complexity chose GJR over implied vol, against 2012–14's evidence. That cost more than the engine's whole gain over B3.
+   - Requiring fat tails at 10 days, instead of letting the simplest model win, would have avoided the book failure.
+   - The best forecasts in the test window came from the learned models. Whether their short-side miscalibration persisted is the open question.
+
+### Things I'm unsure about
+- **How much the semi-blind design flattered the results.** The design used general lessons from these years (scale-free modelling; the gas regime). A blind test needs data after 2026-10-13.
+- **Breadth.** Two shocks dominate the window, and TTF–NBP and Brent–WTI move almost together. The gain over B3 rests on few independent episodes.
+- **The Q1 pass is narrow on the long side** (Holm p 0.066 twice). A different but equally reasonable registered test family could have tipped it.
+
+### Next
+Nothing registered remains. Possible follow-ups, each Oliver's call:
+- **a forward test** on a new data pull after 2026-10-13, the first truly blind one;
+- **a clearly labelled exploratory look** at the learned and implied-vol candidates on 2019–26 (calibration as well as score), as input to a next version.
 
 ---
 

@@ -4,9 +4,31 @@
 
 It builds on [energy-vol-targeting](https://github.com/olivercdavies-su/energy-vol-targeting). That project found that volatility forecasts are good enough for sizing, but that the tails beyond the 95% level are not modelled well. Its data pipeline (contract-consistent returns built from exchange expiry rules) is reused here.
 
-> **Status:** Phase 6 complete. The evaluation toolkit is built and checked by simulation, the final test is pre-registered in [`PROTOCOL.md`](PROTOCOL.md) (one amendment, A1), and the volatility models, tail shapes, the 1-day and 10-day engines, the portfolio methods, the learned models and the stress early warning are built and evaluated on development data. The 2019–26 test window stays sealed until the frozen engine is run once. See [`PROJECT_LOG.md`](PROJECT_LOG.md).
+> **Status:** complete. The engine was chosen on 2012–18 data and frozen. It was then run once on 2019–26, a test window pre-registered in [`PROTOCOL.md`](PROTOCOL.md) (one amendment, A1, made before the freeze). Every registered result is below and in [`PROJECT_LOG.md`](PROJECT_LOG.md), favourable or not.
 
-## How the engine will be judged
+## The answer: the 2019–2026 test (semi-blind)
+
+![Rolling 99% breach rate of the frozen engine and two baselines, 2019-2026](results/p7_holdout.png)
+
+The test covers 2,013 trading days, including COVID, the negative WTI price and the 2021–23 European gas crisis. The frozen 1-day engine is GJR-GARCH volatility with a pooled Student-t tail.
+
+| Question | Verdict |
+|---|---|
+| **Is the 1-day engine calibrated?** (primary) | **Yes.** None of the six pooled tests rejects after Holm. The long side is closest, at p 0.066 |
+| **Is it better than what desks use?** (primary) | **Yes**, than historical simulation, RiskMetrics and calibrated EWMA. The last margin is narrow (Holm p 0.035) |
+| Single market-sides a desk could use | 11 of 12, with no 250-day window in the Basel red zone. WTI long fails one of the Expected Shortfall tests |
+| 10-day engine (HAR × √10, Student-t) | Calibrated. Better than historical simulation, but not detectably better than RiskMetrics or calibrated EWMA |
+| Portfolios, 1 day | Calibrated and better than all three. 2 of 50 random books fail the 99% Kupiec test (0–6 expected) |
+| Portfolios, 10 days (calibrated EWMA × √10, normal tails) | **Not calibrated.** 10 of 50 random books fail. The same model with a Student-t tail passes |
+| Stress early warning | Works, modestly: Brier skill 0.039 (95% interval 0.010–0.065), and its probabilities are well calibrated |
+
+What to take from it:
+- **Long positions in a crash are the weak spot.** In 2019–20 the long side's Expected Shortfall test fails.
+- **The edge over calibrated EWMA comes from European gas and the turbulent years.** Without TTF and NBP, in 2024–26, or with a rolling 5-year estimation window, it is not detectable.
+- **The selection rule's preference for simplicity cost something.** Implied-vol models tied with GJR in 2015–18, and had already been better in 2012–14. They scored clearly better on the test, and so did the learned models. This lesson came from the test, so it cannot change the frozen engine.
+- **The test is semi-blind.** These years were studied in the earlier project, and general lessons from them shaped the design. A truly blind test needs data after October 2026.
+
+## How the engine is judged
 
 Every forecast is scored on both tails: a unit long position (loses when prices fall) and a unit short (loses when they rise). There are two questions:
 - **Is it calibrated?** Breach rates at 99% and 97.5%, and Expected Shortfall, are tested pooled across markets. Markets that crash together count as the partly redundant evidence they are. Supporting per-market tests: Kupiec, Christoffersen, dynamic quantile, Acerbi–Székely, Du–Escanciano, McNeil–Frey and the Basel traffic light.
@@ -70,7 +92,7 @@ After scaling by a volatility forecast, a Gaussian 99% VaR is breached on 0.7–
   - At 1 day it scores slightly better (p = 0.08) but reverses in 2012–14 and fails two short-side calibration tests. At 10 days it is worse.
   - The clearest input is implied vol above realised, which widens both tails.
 - **A small neural network** (one layer of 8 units, started from the linear model and stopped early on the latest training data) learns nothing beyond the linear model. Early stopping halts it after a median of 4 steps, and it is slightly worse than the linear model in both windows.
-- All of these go into the final selection as registered. As things stand, the calibration screen would keep the simpler engines.
+- All of these went into the final selection. The calibration screen kept the simpler engines.
 
 ## Data and licensing
 
@@ -105,6 +127,8 @@ python scripts/p4_ten_day.py        # the 10-day horizon (about 40 minutes)
 python scripts/p5_portfolios.py     # portfolios P1-P5 and the random books (about an hour)
 python scripts/p6_learned.py        # stress early warning and the learned linear model
 python scripts/p6_network.py        # the small neural network (about 5 minutes)
+python scripts/p7_freeze.py         # the selection rule over all candidates; writes the frozen engine (about 20 minutes)
+python scripts/p7_holdout.py        # the one-time 2019-26 test; refuses to run twice (about 20 minutes)
 pytest                              # real-data tests skip without the workbook
 python scripts/mutation_check.py    # injects known bugs; each must make a test fail
 ```
