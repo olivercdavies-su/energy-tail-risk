@@ -1,0 +1,85 @@
+{
+  "run_date": "2026-12-09",
+  "code_commit": "baecd61f445ea54d25000b5a4fcd4962a4d9b0dc",
+  "rehearsal": false,
+  "test_window": [
+    "2019-01-01",
+    "2026-12-31"
+  ],
+  "frozen": {
+    "markets_1d": {
+      "chosen": "gjr_1|t_pool",
+      "runner_up": "gjr_1|t_mkt"
+    },
+    "markets_10d": {
+      "chosen": "har_sqrt10|t_mkt",
+      "runner_up": "har_sqrt10|t_pool"
+    },
+    "books_1d": {
+      "chosen": "ewma_1|t_mkt",
+      "runner_up": "ewma_1|t_pool"
+    },
+    "books_10d": {
+      "chosen": "ewma_sqrt10|normal",
+      "runner_up": "ewma_sqrt10|t_mkt"
+    }
+  },
+  "blind_replication": "none (no new Bloomberg pull before the freeze)",
+  "forward_data": "none (the workbook ends 2026-10-13)",
+  "data_end": "2026-10-13",
+  "Q1": {
+    "verdict": "calibrated",
+    "desk_usable": "11 of 12 market-sides"
+  },
+  "Q2": {
+    "B1": "better",
+    "B2": "better",
+    "B3": "better",
+    "gain_vs_B1": 0.27238,
+    "gain_vs_B2": 0.02344,
+    "gain_vs_B3": 0.0129,
+    "engine_in_mcs_10": false
+  },
+  "Q3": {
+    "calibration": "calibrated",
+    "B1": "better",
+    "B2": "not detectably better",
+    "B3": "not detectably better",
+    "gain_vs_B1": 0.33618,
+    "gain_vs_B2": 0.03524,
+    "gain_vs_B3": 0.00912
+  },
+  "Q4": {
+    "1d": {
+      "calibration": "calibrated",
+      "B1": "better",
+      "B2": "better",
+      "B3": "better",
+      "random_books_failing_kupiec99": "2 of 50 (expected 0-6)"
+    },
+    "10d": {
+      "calibration": "not calibrated: long var99, long es975",
+      "B1": "better",
+      "B2": "not detectably better",
+      "B3": "not detectably better",
+      "random_books_failing_kupiec99": "10 of 50 (expected 0-6)"
+    }
+  },
+  "Q5": {
+    "1.5x": {
+      "bss": 0.03911,
+      "ci95": [
+        0.01004,
+        0.06486
+      ]
+    },
+    "2.0x": {
+      "bss": 0.01222,
+      "ci95": [
+        -0.0108,
+        0.0286
+      ]
+    }
+  },
+  "implied_vol_unfiltered": "not applicable: neither market engine uses implied vol"
+}
